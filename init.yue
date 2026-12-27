@@ -330,22 +330,41 @@ buildWorld = ->
 		\addTo world
 	with Node!
 		.touchEnabled = true
-		\slot "TapBegan", (touch) ->
+		wasPressed = false
+		grab = (location) ->
 			isGrabbing = true
-			return unless touch.first
-			:location = touch
 			body = cube\getChildByTag "cubeBody"
 			emitRope body, location
 			if not hardMode or isGrabbed
 				with grabBlock
 					\schedule ->
 						body\applyLinearImpulse getGrabForce(body, location), body.position
-		\slot "TapEnded", ->
+		release = ->
 			isGrabbing = false
 			isGrabbed = false
 			grabBlock\unschedule!
 			ropeNode\clear!
 			ropeNode\unschedule!
+		\onTapBegan (touch) -> grab touch.location if touch.first
+		\onTapEnded (touch) -> release! if touch.first
+		\schedule ->
+			pressed = Keyboard\isKeyPressed("Space") or Controller\isButtonPressed(0, "a")
+			if pressed and not wasPressed
+				if touchTheSky
+					restartButton\removeFromParent!
+					restartGame!
+				else
+					x, y = Controller\getAxis(0, "leftx"), -Controller\getAxis(0, "lefty")
+					x -= 1 if Keyboard\isKeyPressed("Left") or Keyboard\isKeyPressed("A") or Controller\isButtonPressed(0, "dpleft")
+					x += 1 if Keyboard\isKeyPressed("Right") or Keyboard\isKeyPressed("D") or Controller\isButtonPressed(0, "dpright")
+					y -= 1 if Keyboard\isKeyPressed("Down") or Keyboard\isKeyPressed("S") or Controller\isButtonPressed(0, "dpdown")
+					y += 1 if Keyboard\isKeyPressed("Up") or Keyboard\isKeyPressed("W") or Controller\isButtonPressed(0, "dpup")
+					y = 1 if math.abs(y) < 0.2
+					grab cube\getChildByTag("cubeBody").position + Vec2(x, y) * 600
+			elseif wasPressed and not pressed
+				release!
+			wasPressed = pressed
+			false
 		\addTo root
 
 addCube!
@@ -379,6 +398,6 @@ threadLoop ->
 	Begin "Touch The Sky", windowFlags, ->
 		Text "Touch The Sky"
 		Separator!
-		TextWrapped "Click to grab!"
+		TextWrapped "Tap or aim + Space / A to grab!"
 		if changed, isHardMode := Checkbox "Hard Mode", hardMode
 			hardMode = isHardMode

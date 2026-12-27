@@ -18,6 +18,8 @@ local math <const> = math -- 12
 local tostring <const> = tostring -- 12
 local once <const> = once -- 12
 local sleep <const> = sleep -- 12
+local Keyboard <const> = Keyboard -- 12
+local Controller <const> = Controller -- 12
 local threadLoop <const> = threadLoop -- 12
 local App <const> = App -- 12
 local SetNextWindowBgAlpha <const> = SetNextWindowBgAlpha -- 12
@@ -720,74 +722,114 @@ buildWorld = function() -- 310
 	end -- 324
 	local _with_0 = Node() -- 331
 	_with_0.touchEnabled = true -- 332
-	_with_0:slot("TapBegan", function(touch) -- 333
-		isGrabbing = true -- 334
-		if not touch.first then -- 335
-			return -- 335
-		end -- 335
-		local location = touch.location -- 336
-		local body = cube:getChildByTag("cubeBody") -- 337
-		emitRope(body, location) -- 338
-		if not hardMode or isGrabbed then -- 339
-			grabBlock:schedule(function() -- 341
-				return body:applyLinearImpulse(getGrabForce(body, location), body.position) -- 342
-			end) -- 341
-			return grabBlock -- 340
-		end -- 339
-	end) -- 333
-	_with_0:slot("TapEnded", function() -- 343
-		isGrabbing = false -- 344
-		isGrabbed = false -- 345
-		grabBlock:unschedule() -- 346
-		ropeNode:clear() -- 347
-		return ropeNode:unschedule() -- 348
-	end) -- 343
-	_with_0:addTo(root) -- 349
+	local wasPressed = false -- 333
+	local grab -- 334
+	grab = function(location) -- 334
+		isGrabbing = true -- 335
+		local body = cube:getChildByTag("cubeBody") -- 336
+		emitRope(body, location) -- 337
+		if not hardMode or isGrabbed then -- 338
+			grabBlock:schedule(function() -- 340
+				return body:applyLinearImpulse(getGrabForce(body, location), body.position) -- 341
+			end) -- 340
+			return grabBlock -- 339
+		end -- 338
+	end -- 334
+	local release -- 342
+	release = function() -- 342
+		isGrabbing = false -- 343
+		isGrabbed = false -- 344
+		grabBlock:unschedule() -- 345
+		ropeNode:clear() -- 346
+		return ropeNode:unschedule() -- 347
+	end -- 342
+	_with_0:onTapBegan(function(touch) -- 348
+		if touch.first then -- 348
+			return grab(touch.location) -- 348
+		end -- 348
+	end) -- 348
+	_with_0:onTapEnded(function(touch) -- 349
+		if touch.first then -- 349
+			return release() -- 349
+		end -- 349
+	end) -- 349
+	_with_0:schedule(function() -- 350
+		local pressed = Keyboard:isKeyPressed("Space") or Controller:isButtonPressed(0, "a") -- 351
+		if pressed and not wasPressed then -- 352
+			if touchTheSky then -- 353
+				restartButton:removeFromParent() -- 354
+				restartGame() -- 355
+			else -- 357
+				local x, y = Controller:getAxis(0, "leftx"), -Controller:getAxis(0, "lefty") -- 357
+				if Keyboard:isKeyPressed("Left") or Keyboard:isKeyPressed("A") or Controller:isButtonPressed(0, "dpleft") then -- 358
+					x = x - 1 -- 358
+				end -- 358
+				if Keyboard:isKeyPressed("Right") or Keyboard:isKeyPressed("D") or Controller:isButtonPressed(0, "dpright") then -- 359
+					x = x + 1 -- 359
+				end -- 359
+				if Keyboard:isKeyPressed("Down") or Keyboard:isKeyPressed("S") or Controller:isButtonPressed(0, "dpdown") then -- 360
+					y = y - 1 -- 360
+				end -- 360
+				if Keyboard:isKeyPressed("Up") or Keyboard:isKeyPressed("W") or Controller:isButtonPressed(0, "dpup") then -- 361
+					y = y + 1 -- 361
+				end -- 361
+				if math.abs(y) < 0.2 then -- 362
+					y = 1 -- 362
+				end -- 362
+				grab(cube:getChildByTag("cubeBody").position + Vec2(x, y) * 600) -- 363
+			end -- 353
+		elseif wasPressed and not pressed then -- 364
+			release() -- 365
+		end -- 352
+		wasPressed = pressed -- 366
+		return false -- 367
+	end) -- 350
+	_with_0:addTo(root) -- 368
 	return _with_0 -- 331
 end -- 310
-addCube() -- 351
-buildWorld() -- 352
-addHeartUI() -- 353
-restartGame = function() -- 355
-	if touchTheSky then -- 356
-		Audio:playStream("sfx/bgm.ogg", true, 0.2) -- 357
-	end -- 356
-	heart = 3 -- 358
-	touchTheSky = false -- 359
-	local body = cube:getChildByTag("cubeBody") -- 360
-	body.position = Vec2.zero -- 361
-	body.angularRate = 0 -- 362
-	ui:removeFromParent() -- 363
-	do -- 364
-		local _with_0 = Node() -- 364
-		_with_0:addTo(Director.ui) -- 365
-		heartNode:removeFromParent() -- 366
-		ui = _with_0 -- 364
-	end -- 364
-	return addHeartUI() -- 367
-end -- 355
-local windowFlags = { -- 370
-	"NoDecoration", -- 370
-	"NoSavedSettings", -- 371
-	"NoFocusOnAppearing", -- 372
-	"NoMove" -- 373
-} -- 369
-return threadLoop(function() -- 374
-	local width, height -- 375
-	do -- 375
-		local _obj_0 = App.visualSize -- 375
-		width, height = _obj_0.width, _obj_0.height -- 375
+addCube() -- 370
+buildWorld() -- 371
+addHeartUI() -- 372
+restartGame = function() -- 374
+	if touchTheSky then -- 375
+		Audio:playStream("sfx/bgm.ogg", true, 0.2) -- 376
 	end -- 375
-	SetNextWindowBgAlpha(0.35) -- 376
-	SetNextWindowPos(Vec2(width - 140, height - 170), "Always", Vec2.zero) -- 377
-	SetNextWindowSize(Vec2(140, 0), "Always") -- 378
-	return Begin("Touch The Sky", windowFlags, function() -- 379
-		Text("Touch The Sky") -- 380
-		Separator() -- 381
-		TextWrapped("Click to grab!") -- 382
-		local changed, isHardMode = Checkbox("Hard Mode", hardMode) -- 383
-		if changed then -- 383
-			hardMode = isHardMode -- 384
-		end -- 383
-	end) -- 379
-end) -- 374
+	heart = 3 -- 377
+	touchTheSky = false -- 378
+	local body = cube:getChildByTag("cubeBody") -- 379
+	body.position = Vec2.zero -- 380
+	body.angularRate = 0 -- 381
+	ui:removeFromParent() -- 382
+	do -- 383
+		local _with_0 = Node() -- 383
+		_with_0:addTo(Director.ui) -- 384
+		heartNode:removeFromParent() -- 385
+		ui = _with_0 -- 383
+	end -- 383
+	return addHeartUI() -- 386
+end -- 374
+local windowFlags = { -- 389
+	"NoDecoration", -- 389
+	"NoSavedSettings", -- 390
+	"NoFocusOnAppearing", -- 391
+	"NoMove" -- 392
+} -- 388
+return threadLoop(function() -- 393
+	local width, height -- 394
+	do -- 394
+		local _obj_0 = App.visualSize -- 394
+		width, height = _obj_0.width, _obj_0.height -- 394
+	end -- 394
+	SetNextWindowBgAlpha(0.35) -- 395
+	SetNextWindowPos(Vec2(width - 140, height - 170), "Always", Vec2.zero) -- 396
+	SetNextWindowSize(Vec2(140, 0), "Always") -- 397
+	return Begin("Touch The Sky", windowFlags, function() -- 398
+		Text("Touch The Sky") -- 399
+		Separator() -- 400
+		TextWrapped("Tap or aim + Space / A to grab!") -- 401
+		local changed, isHardMode = Checkbox("Hard Mode", hardMode) -- 402
+		if changed then -- 402
+			hardMode = isHardMode -- 403
+		end -- 402
+	end) -- 398
+end) -- 393
